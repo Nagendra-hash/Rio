@@ -1,0 +1,111 @@
+"""Headless preview runner for the RIO dashboard.
+
+The full application (main.py) is a PyQt6 desktop app, so it cannot start in a
+headless sandbox.  This runner boots only the FastAPI dashboard that the same
+app embeds (dashboard/server.py) and adds two sandbox-only conveniences:
+
+  * the RIO shell is served with the pairing token injected into the page, so
+    the browser is paired on first load instead of showing the pairing screen;
+  * "/" redirects to the RIO "/home" shell.
+
+Nothing in the repository's own configuration is modified.
+"""
+
+import os
+import secrets
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import uvicorn  # noqa: E402
+from fastapi import FastAPI  # noqa: E402
+from fastapi.responses import HTMLResponse, RedirectResponse  # noqa: E402
+
+from dashboard.server import DashboardServer  # noqa: E402
+from memory.config_manager import save_dashboard_token  # noqa: E402
+
+HOST = os.environ.get("RIO_PREVIEW_HOST", "0.0.0.0")
+PORT = int(os.environ.get("RIO_PREVIEW_PORT", "4000"))
+TOKEN = os.environ.get("RIO_PREVIEW_TOKEN") or secrets.token_urlsafe(24)
+RIO_ROUTES = {
+    "/home",
+    "/chat",
+    "/news",
+    "/agents",
+    "/workflows",
+    "/ops",
+    "/brain",
+    "/memory",
+    "/files",
+    "/hermes",
+    "/missions",
+    "/activity",
+    "/system",
+    "/settings",
+    "/tools",
+    "/video",
+}
+
+
+def main() -> None:
+    import argparse
+
+    ap = argparse.ArgumentParser(description="RIO headless dashboard preview")
+    ap.add_argument("--host", default=HOST)
+    ap.add_argument("--port", type=int, default=PORT)
+    args = ap.parse_args()
+
+    # The static dashboard token is the credential the server accepts as a
+    # Bearer token; the browser copies it into sessionStorage below.
+    save_dashboard_token(TOKEN)
+
+    dashboard = DashboardServer()
+    inner = dashboard.app
+
+    app = FastAPI()
+
+    @app.get("/", include_in_schema=False)
+    async def root():
+        return RedirectResponse("/home")
+
+    @app.get("/home", include_in_schema=False)
+    async def home():
+        return await serve_shell()
+
+    async def serve_shell():
+        from dashboard.rio_api import RIO_DIR
+
+        index = RIO_DIR / "index.html"
+        if not index.exists():
+            return HTMLResponse("<h1>RIO shell missing</h1>", status_code=404)
+        html = index.read_text(encoding="utf-8")
+        inject = (
+            "<script>try{sessionStorage.setItem('jarvis_token',"
+            + repr(TOKEN)
+            + ");}catch(e){}</script>"
+        )
+        html = html.replace("<head>", "<head>\n    " + inject, 1)
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+
+    # Every other RIO shell route serves the same SPA shell.
+    for route in sorted(RIO_ROUTES - {"/home"}):
+
+        def _make(route_path):
+            async def _handler():
+                return await serve_shell()
+
+            return _handler
+
+        app.add_api_route(route, _make(route), methods=["GET"], include_in_schema=False)
+
+    # Everything else (REST API, websocket, static assets) goes to the real
+    # dashboard application.
+    app.mount("/", inner)
+
+    print(f"[preview] RIO dashboard on http://{args.host}:{args.port}/home")
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

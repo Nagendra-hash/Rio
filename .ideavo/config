@@ -1,0 +1,74 @@
+{
+  "systemSetup": [
+    {
+      "name": "Install uv",
+      "command": "curl -LsSf https://astral.sh/uv/install.sh | sh"
+    },
+    {
+      "name": "Install Python 3.12",
+      "command": "export PATH=\"$HOME/.local/bin:$PATH\" && uv python install 3.12"
+    }
+  ],
+  "templateName": "custom",
+  "projectDependencies": [
+    {
+      "name": "Restore Tracked UI Assets",
+      "command": "git checkout origin/upgrade-20260930 -- dashboard/static/rio config/__init__.py"
+    },
+    {
+      "name": "Create Virtualenv",
+      "command": "export PATH=\"$HOME/.local/bin:$PATH\" && uv venv --python 3.12 .venv"
+    },
+    {
+      "name": "Install Python Dependencies",
+      "command": "export PATH=\"$HOME/.local/bin:$PATH\" && uv pip install -r requirements.txt"
+    },
+    {
+      "name": "Install Test Dependencies",
+      "command": "export PATH=\"$HOME/.local/bin:$PATH\" && uv pip install pytest pytest-asyncio pandas"
+    },
+    {
+      "name": "Install Frontend Dependencies",
+      "command": "npm ci --prefix dashboard/frontend"
+    }
+  ],
+  "codeChecks": [
+    {
+      "name": "Run Backend Tests",
+      "command": ".venv/bin/python -m pytest -q tests/test_action_loader.py tests/test_characters.py tests/test_autonomy.py tests/test_approval_phase6.py tests/test_action_*.py"
+    }
+  ],
+  "buildSteps": [
+    {
+      "name": "Build Svelte Frontend",
+      "command": "npm run build --prefix dashboard/frontend"
+    }
+  ],
+  "runStep": [
+    {
+      "name": "Run RIO Dashboard",
+      "command": ".venv/bin/python scripts/rio_preview.py --host 0.0.0.0 --port 4000",
+      "port": "4000"
+    }
+  ],
+  "deploySteps": [],
+  "cleanupFiles": [
+    ".venv",
+    "dashboard/frontend/node_modules",
+    "dashboard/static/app.html",
+    "dashboard/static/crypto-js.min.js",
+    "dashboard/static/favicon.svg",
+    "dashboard/static/icons.svg",
+    "dashboard/static/icons",
+    "dashboard/static/login.html",
+    "dashboard/static/manifest.webmanifest",
+    "dashboard/static/sw.js"
+  ],
+  "packageManager": "uv + npm",
+  "envPaths": [
+    {
+      "name": "default",
+      "path": ".env"
+    }
+  ]
+}

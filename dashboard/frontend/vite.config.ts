@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [svelte()],
   build: {
     outDir: '../static',
-    emptyOutDir: true,
+    emptyOutDir: false,
     sourcemap: true,
     rollupOptions: {
       input: 'app.html',
@@ -19,6 +19,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    allowedHosts: ['.e2b.app', '.agent37.app', '.on.boat.dev', 'localhost', '127.0.0.1'],
     proxy: {
       '/api': 'http://localhost:8000',
       '/ws': 'http://localhost:8000',
