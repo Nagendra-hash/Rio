@@ -141,3 +141,4 @@ memory/*
 
 # ── Personal source snapshots ──────────────────────────────────────────────
 backup/
+.ideavo/project
