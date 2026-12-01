@@ -410,6 +410,46 @@ def api_key(refresh: bool = False) -> str:
         return _cached_key
 
 
+def clear_cooldowns() -> None:
+    """Forget every 429 cooldown now — the rungs are retried immediately.
+
+    A cooldown that was right at noon can be wrong at one; the dashboard's
+    Gemini-client settings expose this so a person asking for a retry
+    outranks a timestamp.
+    """
+    with _cool_lock:
+        _cooldown.clear()
+        _gone.clear()
+
+
+def status() -> dict:
+    """A snapshot for dashboards and debuggers. Never raises, never touches
+    the network — and the key is length-masked, never echoed."""
+    try:
+        ladders = {name: list(models) for name, models in _LADDERS.items()}
+    except Exception:
+        ladders = {}
+    with _cool_lock:
+        now = time.monotonic()
+        cooling = sorted(m for m, until in _cooldown.items() if until > now)
+    key = api_key()
+    try:
+        from core import llm_local
+        local = llm_local.status()
+    except Exception:
+        local = {"configured": False}
+    return {
+        "key_configured": bool(key),
+        "key_masked": (key[:6] + "…" + key[-4:]) if len(key) > 12
+                      else ("•" * len(key) if key else ""),
+        "timeout_ms": DEFAULT_TIMEOUT_MS,
+        "live_model": _live_model(),
+        "ladders": ladders,
+        "cooling": cooling,
+        "local": local,
+    }
+
+
 def client(timeout_ms: int = DEFAULT_TIMEOUT_MS, key: str = ""):
     """A configured genai.Client with a deadline on it. Raises if there is no
     key, because a caller that cannot work without one should say so."""

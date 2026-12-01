@@ -52,6 +52,14 @@
     {
       "name": "Run Backend Tests",
       "command": ".venv/bin/python -m pytest -q tests/test_action_loader.py tests/test_characters.py tests/test_autonomy.py tests/test_approval_phase6.py tests/test_action_*.py"
+    },
+    {
+      "name": "Test APK Protocol",
+      "command": ".venv/bin/python tests/apk_protocol_test.py"
+    },
+    {
+      "name": "Test WebView Shell",
+      "command": ".venv/bin/python tests/webview_test.py"
     }
   ],
   "buildSteps": [

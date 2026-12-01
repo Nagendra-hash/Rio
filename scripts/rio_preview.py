@@ -14,6 +14,7 @@ Nothing in the repository's own configuration is modified.
 import os
 import secrets
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -68,6 +69,34 @@ def main() -> None:
 
     dashboard = DashboardServer()
     inner = dashboard.app
+    # The desktop app publishes the live instance so the pairing window can
+    # mint a QR key against the same server that serves the requests.
+    DashboardServer.live = dashboard
+
+    # Mint the one-time pairing key the QR code would carry and publish it,
+    # so a phone (or the APK) can complete the pairing handshake.
+    pairing_key = dashboard.new_key(expiry_secs=1800)
+    key_file = Path("/tmp/rio_preview_pairing_key")
+    try:
+        key_file.write_text(pairing_key, encoding="utf-8")
+    except OSError:
+        pass
+    print(f"[preview] pairing key: {pairing_key}  →  /auto-login?key={pairing_key}&to=/home")
+
+    # A pairing key is single-use (the server consumes it on /auto-login), so
+    # keep a fresh one published for whoever pairs next.
+    import threading
+
+    def _refresh_keys() -> None:
+        while True:
+            time.sleep(20)
+            try:
+                key = dashboard.new_key(expiry_secs=1800)
+                key_file.write_text(key, encoding="utf-8")
+            except Exception:  # noqa: BLE001
+                pass
+
+    threading.Thread(target=_refresh_keys, daemon=True).start()
 
     app = FastAPI()
 

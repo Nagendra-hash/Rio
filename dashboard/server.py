@@ -3052,7 +3052,24 @@ class DashboardServer:
             try:
                 while True:
                     data = await websocket.receive_json()
-                    if data.get("type") == "command":
+                    mtype = data.get("type")
+                    if mtype == "hello":
+                        # Phone clients (the RIO phone page and the Android
+                        # app's BackgroundLinkService) announce themselves so
+                        # the server knows a handset is on this socket.
+                        continue
+                    if mtype == "ping":
+                        # Staleness probe. The Android app pings every 25 s
+                        # and force-reconnects when no pong arrives inside the
+                        # window; the web client does the same on a shorter
+                        # heartbeat. Without this answer the app's link
+                        # would drop and reconnect in a loop.
+                        try:
+                            await websocket.send_json({"type": "pong"})
+                        except Exception:
+                            pass
+                        continue
+                    if mtype == "command":
                         enc = data.get("enc", "")
                         t = (
                             self._decrypt(tok, enc)
