@@ -54,6 +54,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="RIO headless dashboard preview")
     ap.add_argument("--host", default=HOST)
     ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument(
+        "--tls-port",
+        type=int,
+        default=0,
+        help="also serve HTTPS on this port using config/certs (the APK's trust anchor)",
+    )
     args = ap.parse_args()
 
     # The static dashboard token is the credential the server accepts as a
@@ -104,7 +110,45 @@ def main() -> None:
     app.mount("/", inner)
 
     print(f"[preview] RIO dashboard on http://{args.host}:{args.port}/home")
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    if not args.tls_port:
+        uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+        return
+
+    # Plain HTTP for the sandbox preview, TLS alongside it for the phone APK.
+    import threading
+
+    def _plain() -> None:
+        uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+    t = threading.Thread(target=_plain, daemon=True)
+    t.start()
+    _serve_tls(app, args.host, args.tls_port)
+
+
+def _serve_tls(app, host: str, port: int) -> None:
+    """Serve the same app over HTTPS with the repo's local CA.
+
+    The Android APK disables cleartext traffic and trusts exactly this CA
+    (bundled at build time as res/raw/jarvis_ca.pem), so the phone can reach
+    the dashboard without a certificate warning.
+    """
+    import uvicorn
+
+    certs = Path(__file__).resolve().parent.parent / "config" / "certs"
+    key = certs / "jarvis.key"
+    crt = certs / "jarvis.crt"
+    if not (key.exists() and crt.exists()):
+        print("[preview] no config/certs — run ./make_certs.sh for TLS")
+        return
+    print(f"[preview] RIO dashboard on https://{host}:{port}/home")
+    uvicorn.run(
+        app,
+        host=host,
+        port=port,
+        log_level="warning",
+        ssl_keyfile=str(key),
+        ssl_certfile=str(crt),
+    )
 
 
 if __name__ == "__main__":

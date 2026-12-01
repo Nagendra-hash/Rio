@@ -7,6 +7,18 @@
     {
       "name": "Install Python 3.12",
       "command": "export PATH=\"$HOME/.local/bin:$PATH\" && uv python install 3.12"
+    },
+    {
+      "name": "Install JDK 17",
+      "command": "mkdir -p \"$HOME/.local/jdk17\" && curl -fsSL --retry 3 \"https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse\" | tar xz -C \"$HOME/.local/jdk17\" --strip-components=1"
+    },
+    {
+      "name": "Install Android SDK",
+      "command": "mkdir -p \"$HOME/Android/Sdk/cmdline-tools\" && curl -fsSL --retry 3 -o /tmp/tools.zip \"https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip\" && unzip -q /tmp/tools.zip -d /tmp/toolsx && rm -rf \"$HOME/Android/Sdk/cmdline-tools/latest\" && mv /tmp/toolsx/cmdline-tools \"$HOME/Android/Sdk/cmdline-tools/latest\""
+    },
+    {
+      "name": "Install Gradle 8.7",
+      "command": "curl -fsSL --retry 3 -o /tmp/gradle.zip \"https://services.gradle.org/distributions/gradle-8.7-bin.zip\" && unzip -q /tmp/gradle.zip -d \"$HOME\""
     }
   ],
   "templateName": "custom",
@@ -30,6 +42,10 @@
     {
       "name": "Install Frontend Dependencies",
       "command": "npm ci --prefix dashboard/frontend"
+    },
+    {
+      "name": "Install Android SDK Packages",
+      "command": "export JAVA_HOME=$HOME/.local/jdk17 && export PATH=$JAVA_HOME/bin:$PATH && export ANDROID_SDK_ROOT=$HOME/Android/Sdk && (yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses) >/dev/null 2>&1 || true; (yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager \"platform-tools\" \"platforms;android-34\" \"build-tools;34.0.0\") >/dev/null 2>&1 || true"
     }
   ],
   "codeChecks": [
@@ -42,12 +58,20 @@
     {
       "name": "Build Svelte Frontend",
       "command": "npm run build --prefix dashboard/frontend"
+    },
+    {
+      "name": "Generate Dashboard Certificates",
+      "command": "./make_certs.sh"
+    },
+    {
+      "name": "Build Android APK",
+      "command": "export JAVA_HOME=$HOME/.local/jdk17 && export PATH=$JAVA_HOME/bin:$PATH && export ANDROID_SDK_ROOT=$HOME/Android/Sdk && mkdir -p android/app/src/main/res/raw && ./scripts/build_apk.sh"
     }
   ],
   "runStep": [
     {
       "name": "Run RIO Dashboard",
-      "command": ".venv/bin/python scripts/rio_preview.py --host 0.0.0.0 --port 4000",
+      "command": ".venv/bin/python scripts/rio_preview.py --host 0.0.0.0 --port 4000 --tls-port 8000",
       "port": "4000"
     }
   ],
@@ -62,7 +86,13 @@
     "dashboard/static/icons",
     "dashboard/static/login.html",
     "dashboard/static/manifest.webmanifest",
-    "dashboard/static/sw.js"
+    "dashboard/static/sw.js",
+    "android/.gradle",
+    "android/build",
+    "android/app/build",
+    "android/local.properties",
+    "android/app/src/main/res/raw/jarvis_ca.pem",
+    "dist"
   ],
   "packageManager": "uv + npm",
   "envPaths": [
