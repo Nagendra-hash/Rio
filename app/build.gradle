@@ -1,0 +1,72 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Dashboard URL can be injected via -PdashboardUrl so the APK points at the PC's LAN IP.
+def dashboardUrl = (project.findProperty('dashboardUrl') ?: 'https://192.168.29.172:8000/').toString()
+
+android {
+    namespace 'com.jarvis.remote'
+    compileSdk 34
+
+    buildFeatures {
+        resValues = true
+    }
+
+    defaultConfig {
+        applicationId 'com.jarvis.remote'
+        minSdk 26
+        targetSdk 34
+        versionCode 5
+        versionName '1.4'
+        resValue 'string', 'dashboard_url', dashboardUrl
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile('../android/app/src/main/AndroidManifest.xml')
+            java.setSrcDirs(['../android/app/src/main/java'])
+            res.setSrcDirs(['../android/app/src/main/res'])
+        }
+    }
+
+    signingConfigs {
+        debugConfig {
+            storeFile file("${rootDir}/debug.keystore")
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        release {
+            def ksProps = new Properties()
+            def ksFile = rootProject.file('android/keystore.properties')
+            if (ksFile.exists()) {
+                ksFile.withInputStream { ksProps.load(it) }
+                storeFile rootProject.file("android/${ksProps['storeFile']}")
+                storePassword ksProps['storePassword']
+                keyAlias ksProps['keyAlias']
+                keyPassword ksProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debugConfig
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Zero external dependencies: the app is a thin WebView shell over the existing
+// dashboard PWA (https + mic websocket + file upload), so keep the build tiny.
+dependencies {
+}

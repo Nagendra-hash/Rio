@@ -222,9 +222,11 @@ public class BackgroundLinkService extends Service {
      */
     private SSLContext buildSsl() {
         try {
+            int caResId = getResources().getIdentifier("jarvis_ca", "raw", getPackageName());
+            if (caResId == 0) return null;
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
             X509Certificate ca;
-            try (InputStream is = getResources().openRawResource(R.raw.jarvis_ca)) {
+            try (InputStream is = getResources().openRawResource(caResId)) {
                 ca = (X509Certificate) cf.generateCertificate(is);
             }
             KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType());

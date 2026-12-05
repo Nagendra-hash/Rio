@@ -235,9 +235,14 @@ public class MainActivity extends Activity {
 
     private void buildTrustManager() {
         try {
+            int caResId = getResources().getIdentifier("jarvis_ca", "raw", getPackageName());
+            if (caResId == 0) {
+                trustManager = null; // CA not bundled — TOFU pin alone protects us
+                return;
+            }
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
             X509Certificate ca;
-            try (InputStream is = getResources().openRawResource(R.raw.jarvis_ca)) {
+            try (InputStream is = getResources().openRawResource(caResId)) {
                 ca = (X509Certificate) cf.generateCertificate(is);
             } catch (Exception missing) {
                 trustManager = null; // CA not bundled — TOFU pin alone protects us

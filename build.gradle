@@ -1,0 +1,4 @@
+// Root build file — JARVIS Remote (WebView shell for the JARVIS dashboard PWA).
+plugins {
+    id 'com.android.application' version '9.1.1' apply false
+}
