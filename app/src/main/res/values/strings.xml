@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_voice">Voice</string>
+    <string name="nav_decide">Decide</string>
+    <string name="nav_remote">Remote</string>
+    <string name="action_send">Send</string>
+    <string name="action_sign_in_google">Sign in with Google</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_sync_cloud">Sync local records to Cloud</string>
+    <string name="mode_local">Local</string>
+    <string name="mode_cloud">Cloud Sync</string>
+</resources>

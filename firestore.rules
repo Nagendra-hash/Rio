@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(listVal, maxItems) {
+      return listVal is list && listVal.size() <= maxItems &&
+        (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidChatThread(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.persona is string && data.persona.size() >= 1 && data.persona.size() <= 40 &&
+        data.modelTier is string && data.modelTier in ['BALANCED', 'FAST'] &&
+        data.searchGrounded is bool &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId, threadId) {
+      return data.userId == userId &&
+        data.threadId == threadId &&
+        data.role is string && data.role in ['USER', 'MODEL'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 20000 &&
+        isValidStringList(data.citations, 15) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDocumentAnalysis(data, userId) {
+      return data.userId == userId &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 15000 &&
+        isValidStringList(data.keyPoints, 30) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidGeneratedImage(data, userId) {
+      return data.userId == userId &&
+        data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 1000 &&
+        data.mode is string && data.mode in ['CREATE', 'EDIT'] &&
+        data.aspectRatio is string && data.aspectRatio.size() >= 1 && data.aspectRatio.size() <= 20 &&
+        data.localFileName is string && data.localFileName.size() <= 200 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidVoiceRecord(data, userId) {
+      return data.userId == userId &&
+        data.mode is string && data.mode in ['ASSISTANT', 'TRANSCRIBE', 'TRANSLATE'] &&
+        data.sourceLang is string && data.sourceLang.size() >= 1 && data.sourceLang.size() <= 40 &&
+        data.targetLang is string && data.targetLang.size() >= 1 && data.targetLang.size() <= 40 &&
+        data.inputTranscript is string && data.inputTranscript.size() <= 10000 &&
+        data.outputText is string && data.outputText.size() >= 1 && data.outputText.size() <= 15000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidDecisionRecord(data, userId) {
+      return data.userId == userId &&
+        data.rubricName is string && data.rubricName.size() >= 1 && data.rubricName.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 2000 &&
+        data.verdict is string && data.verdict in ['PASS', 'REVIEW', 'FAIL'] &&
+        data.confidence is int && data.confidence >= 0 && data.confidence <= 100 &&
+        data.rationale is string && data.rationale.size() >= 1 && data.rationale.size() <= 4000 &&
+        isValidStringList(data.criteriaSummary, 15) &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/threads/{threadId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(threadId);
+      allow create: if isOwner(userId) &&
+        isValidId(threadId) &&
+        incoming().keys().hasAll(['userId', 'title', 'persona', 'modelTier', 'searchGrounded', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'persona', 'modelTier', 'searchGrounded', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+        isValidChatThread(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(threadId) &&
+        isValidChatThread(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'persona', 'modelTier', 'searchGrounded', 'lastMessagePreview', 'updatedAt']);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId) && isValidId(threadId);
+        allow get, delete: if isOwner(userId) && isValidId(threadId) && isValidId(messageId);
+        allow create: if isOwner(userId) &&
+          isValidId(threadId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'threadId', 'role', 'text', 'citations', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'threadId', 'role', 'text', 'citations', 'createdAt']) &&
+          isValidChatMessage(incoming(), userId, threadId);
+      }
+    }
+
+    match /users/{userId}/documents/{docId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(docId);
+      allow create: if isOwner(userId) &&
+        isValidId(docId) &&
+        incoming().keys().hasAll(['userId', 'fileName', 'mimeType', 'summary', 'keyPoints', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'fileName', 'mimeType', 'summary', 'keyPoints', 'createdAt']) &&
+        isValidDocumentAnalysis(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidId(docId) &&
+        isValidDocumentAnalysis(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['summary', 'keyPoints']);
+    }
+
+    match /users/{userId}/images/{imageId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(imageId);
+      allow create: if isOwner(userId) &&
+        isValidId(imageId) &&
+        incoming().keys().hasAll(['userId', 'prompt', 'mode', 'aspectRatio', 'localFileName', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'prompt', 'mode', 'aspectRatio', 'localFileName', 'createdAt']) &&
+        isValidGeneratedImage(incoming(), userId);
+    }
+
+    match /users/{userId}/voices/{voiceId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(voiceId);
+      allow create: if isOwner(userId) &&
+        isValidId(voiceId) &&
+        incoming().keys().hasAll(['userId', 'mode', 'sourceLang', 'targetLang', 'inputTranscript', 'outputText', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'mode', 'sourceLang', 'targetLang', 'inputTranscript', 'outputText', 'createdAt']) &&
+        isValidVoiceRecord(incoming(), userId);
+    }
+
+    match /users/{userId}/decisions/{decisionId} {
+      allow list: if isOwner(userId);
+      allow get, delete: if isOwner(userId) && isValidId(decisionId);
+      allow create: if isOwner(userId) &&
+        isValidId(decisionId) &&
+        incoming().keys().hasAll(['userId', 'rubricName', 'subject', 'verdict', 'confidence', 'rationale', 'criteriaSummary', 'createdAt']) &&
+        incoming().keys().hasOnly(['userId', 'rubricName', 'subject', 'verdict', 'confidence', 'rationale', 'criteriaSummary', 'createdAt']) &&
+        isValidDecisionRecord(incoming(), userId);
+    }
+  }
+}

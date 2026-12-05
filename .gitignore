@@ -74,6 +74,7 @@ desktop.ini
 
 # ── Runtime output ────────────────────────────────────────────────────────────
 *.log
+*-debug.log
 logs/
 downloads/
 screenshots/

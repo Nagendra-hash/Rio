@@ -1,33 +1,30 @@
 plugins {
-    id 'com.android.application'
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.google.services)
 }
 
-// Dashboard URL can be injected via -PdashboardUrl so the APK points at the PC's LAN IP.
 def dashboardUrl = (project.findProperty('dashboardUrl') ?: 'https://192.168.29.172:8000/').toString()
 
 android {
     namespace 'com.jarvis.remote'
-    compileSdk 34
+    compileSdk 36
 
     buildFeatures {
+        compose = true
+        buildConfig = true
         resValues = true
     }
 
     defaultConfig {
         applicationId 'com.jarvis.remote'
         minSdk 26
-        targetSdk 34
-        versionCode 5
-        versionName '1.4'
+        targetSdk 36
+        versionCode 6
+        versionName '2.0'
         resValue 'string', 'dashboard_url', dashboardUrl
-    }
-
-    sourceSets {
-        main {
-            manifest.srcFile('../android/app/src/main/AndroidManifest.xml')
-            java.setSrcDirs(['../android/app/src/main/java'])
-            res.setSrcDirs(['../android/app/src/main/res'])
-        }
     }
 
     signingConfigs {
@@ -66,7 +63,40 @@ android {
     }
 }
 
-// Zero external dependencies: the app is a thin WebView shell over the existing
-// dashboard PWA (https + mic websocket + file upload), so keep the build tiny.
 dependencies {
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.annotation
+    implementation libs.androidx.lifecycle.runtime.ktx
+    implementation libs.androidx.lifecycle.runtime.compose
+    implementation libs.androidx.lifecycle.viewmodel.compose
+    implementation libs.androidx.activity.compose
+    implementation platform(libs.androidx.compose.bom)
+    implementation libs.androidx.compose.ui
+    implementation libs.androidx.compose.ui.graphics
+    implementation libs.androidx.compose.ui.tooling.preview
+    implementation libs.androidx.compose.material3
+    implementation libs.androidx.compose.material.icons.extended
+    implementation libs.androidx.navigation.compose
+
+    // Local persistence (Room + DataStore)
+    implementation libs.androidx.room.runtime
+    implementation libs.androidx.room.ktx
+    ksp libs.androidx.room.compiler
+    implementation libs.androidx.datastore.preferences
+
+    // Firebase (Auth, Firestore, AI Logic, App Check) + Credential Manager
+    implementation platform(libs.firebase.bom)
+    implementation libs.firebase.firestore
+    implementation libs.firebase.auth
+    implementation libs.firebase.ai
+    implementation libs.firebase.appcheck.recaptcha
+    implementation libs.firebase.appcheck.debug
+    implementation libs.androidx.credentials
+    implementation libs.androidx.credentials.play.services
+    implementation libs.googleid
+
+    // Serialization & Coroutines
+    implementation libs.kotlinx.serialization.json
+    implementation libs.kotlinx.coroutines.android
+    implementation libs.kotlinx.coroutines.play.services
 }

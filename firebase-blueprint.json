@@ -1,0 +1,119 @@
+{
+  "entities": {
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "A multi-turn Gemini conversation thread owned by a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "title": { "type": "string", "description": "Thread display title (1-140 chars)" },
+        "persona": { "type": "string", "description": "Selected assistant persona name" },
+        "modelTier": { "type": "string", "enum": ["BALANCED", "FAST"], "description": "Preferred model speed tier" },
+        "searchGrounded": { "type": "boolean", "description": "Whether Google Search grounding is enabled" },
+        "lastMessagePreview": { "type": "string", "description": "Preview of most recent message" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "title", "persona", "modelTier", "searchGrounded", "lastMessagePreview", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual user or model message within a chat thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "threadId": { "type": "string", "description": "Parent thread document ID" },
+        "role": { "type": "string", "enum": ["USER", "MODEL"], "description": "Message speaker role" },
+        "text": { "type": "string", "description": "Message body text" },
+        "citations": { "type": "array", "description": "Optional list of Search Grounding source citations (max 15)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "threadId", "role", "text", "citations", "createdAt"]
+    },
+    "DocumentAnalysis": {
+      "title": "DocumentAnalysis",
+      "description": "Summary and extracted key points from an uploaded document or file.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "fileName": { "type": "string", "description": "Original file display name" },
+        "mimeType": { "type": "string", "description": "Standard MIME type of the analyzed file" },
+        "summary": { "type": "string", "description": "Executive summary and analysis text" },
+        "keyPoints": { "type": "array", "description": "Extracted key points (max 30)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "fileName", "mimeType", "summary", "keyPoints", "createdAt"]
+    },
+    "GeneratedImage": {
+      "title": "GeneratedImage",
+      "description": "Metadata for an image created or edited with Gemini Nano Banana 2.1.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "prompt": { "type": "string", "description": "Prompt or edit instruction" },
+        "mode": { "type": "string", "enum": ["CREATE", "EDIT"], "description": "Generation mode" },
+        "aspectRatio": { "type": "string", "description": "Requested aspect ratio" },
+        "localFileName": { "type": "string", "description": "Local cached image filename" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "prompt", "mode", "aspectRatio", "localFileName", "createdAt"]
+    },
+    "VoiceRecord": {
+      "title": "VoiceRecord",
+      "description": "Saved voice assistant, audio transcription, or speech translation session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "mode": { "type": "string", "enum": ["ASSISTANT", "TRANSCRIBE", "TRANSLATE"], "description": "Voice workspace mode" },
+        "sourceLang": { "type": "string", "description": "Source language label" },
+        "targetLang": { "type": "string", "description": "Target language label" },
+        "inputTranscript": { "type": "string", "description": "Recognized or spoken input text" },
+        "outputText": { "type": "string", "description": "Model reply, transcript, or translation" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "mode", "sourceLang", "targetLang", "inputTranscript", "outputText", "createdAt"]
+    },
+    "DecisionRecord": {
+      "title": "DecisionRecord",
+      "description": "Structured rubric evaluation and pass/review/fail verdict.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "rubricName": { "type": "string", "description": "Rubric or decision template title" },
+        "subject": { "type": "string", "description": "Item or scenario evaluated" },
+        "verdict": { "type": "string", "enum": ["PASS", "REVIEW", "FAIL"], "description": "Structured decision outcome" },
+        "confidence": { "type": "integer", "description": "Confidence percentage 0-100" },
+        "rationale": { "type": "string", "description": "Concise reasoning summary" },
+        "criteriaSummary": { "type": "array", "description": "Formatted per-criterion score summaries (max 15)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "rubricName", "subject", "verdict", "confidence", "rationale", "criteriaSummary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "User-scoped multi-turn Gemini chat threads"
+    },
+    "/users/{userId}/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Ordered messages inside a user chat thread"
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/DocumentAnalysis" },
+      "description": "User-scoped analyzed documents and extracted insights"
+    },
+    "/users/{userId}/images/{imageId}": {
+      "schema": { "$ref": "#/entities/GeneratedImage" },
+      "description": "User-scoped Nano Banana 2.1 image creation and edit metadata"
+    },
+    "/users/{userId}/voices/{voiceId}": {
+      "schema": { "$ref": "#/entities/VoiceRecord" },
+      "description": "User-scoped voice chat, transcription, and translation logs"
+    },
+    "/users/{userId}/decisions/{decisionId}": {
+      "schema": { "$ref": "#/entities/DecisionRecord" },
+      "description": "User-scoped structured rubric evaluations and verdicts"
+    }
+  }
+}
